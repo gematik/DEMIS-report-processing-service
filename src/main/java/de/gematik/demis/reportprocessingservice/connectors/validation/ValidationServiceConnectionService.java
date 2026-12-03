@@ -88,7 +88,7 @@ public class ValidationServiceConnectionService {
     try (final Response response = callValidationService(content, messageType)) {
       status = response.status();
 
-      if (status != HttpStatus.UNPROCESSABLE_ENTITY.value() && !isStatusSuccessful(status)) {
+      if (status != HttpStatus.UNPROCESSABLE_CONTENT.value() && !isStatusSuccessful(status)) {
         throw errorDecoder.decode("validate", response);
       }
 

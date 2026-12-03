@@ -1,10 +1,18 @@
 <img align="right" width="200" height="37" src="media/Gematik_Logo_Flag.png"/> <br/>
 
 # Release notes
+## Release 2.5.0
+- Updated minor/patch versions of dependencies
+- updated spring-parent to 4.1.20
+- updated docker base image to gematik1/osadl-alpine-openjdk25-jre:1.1.4
+- removed unexpected extensions from bundles (if `FEATURE_FLAG_DELETE_UNEXPECTED_EXTENSIONS_ENABLED` is true)
+  - resources left orphaned by the removal are removed as well
+  - on error, processing is aborted with HTTP 422 (if `FEATURE_FLAG_ERROR_ON_EXTENSION_PROCESSING_ENABLED` is true)
+
 ## Release 2.4.1
 - arranged jvm options
 - fixed handling of falsy custom environment variables (false, 0) in helm chart
-- updated spring-parent to 4.1.8
+- updated spring-parent to 4.1.11
 - added header x-sender for header forwarding
 - updated docker base image to gematik1/osadl-alpine-openjdk25-jre:1.0.7
 - added VEX documents to repository

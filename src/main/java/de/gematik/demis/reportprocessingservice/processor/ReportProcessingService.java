@@ -41,18 +41,22 @@ import de.gematik.demis.reportprocessingservice.connectors.validation.Validation
 import de.gematik.demis.reportprocessingservice.exceptions.RpsServiceException;
 import de.gematik.demis.reportprocessingservice.internal.HospitalLocationDataValidatorService;
 import de.gematik.demis.reportprocessingservice.internal.ReportEnrichmentService;
+import de.gematik.demis.service.base.fhir.cleanup.ExtensionCleanupService;
 import io.micrometer.observation.annotation.Observed;
 import jakarta.annotation.PostConstruct;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Binary;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Composition;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -72,6 +76,11 @@ public class ReportProcessingService {
   private final FhirParser fhirParserService;
   private final PdfGenerationConnectionService pdfGenerationConnectionService;
   private final ContextEnrichmentService contextEnrichmentService;
+  private final ExtensionCleanupService extensionCleanupService;
+
+  @Value("${feature.flag.delete-unexpected-extensions-enabled}")
+  @Setter(AccessLevel.PACKAGE)
+  private boolean featureFlagDeleteUnexpectedExtensionsEnabled;
 
   private Pattern pattern;
 
@@ -82,6 +91,10 @@ public class ReportProcessingService {
             "(?s)meta.*profile.*"
                 + Pattern.quote(HTTPS_DEMIS_RKI_DE_FHIR_STRUCTURE_DEFINITION_REPORT_BUNDLE)
                 + "(?!\\w|/)");
+
+    log.info(
+        "FEATURE_FLAG_DELETE_UNEXPECTED_EXTENSIONS_ENABLED = {}",
+        featureFlagDeleteUnexpectedExtensionsEnabled);
   }
 
   @Observed(
@@ -106,16 +119,24 @@ public class ReportProcessingService {
     final ValidationResult validationResult =
         validationServiceConnectionService.validateBundle(contentType, content);
     if (!validationResult.isValid()) {
-      return ResponseEntity.unprocessableEntity()
+      return ResponseEntity.unprocessableContent()
           .body(fhirParserService.encode(validationResult.operationOutcome(), accept.getSubtype()));
     }
 
-    Bundle bundle = fhirParserService.parseBundleOrParameter(content, contentType.getSubtype());
+    // 1b. parse fhir bundle
+    final Bundle bundle =
+        fhirParserService.parseBundleOrParameter(content, contentType.getSubtype());
     log.info(
         "received report from hospital with IK number {}. processing bundle {} with content type {}",
         ikNumber,
         bundle.getId(),
         contentType.getSubtype());
+
+    // 1c. remove unexpected extensions from bundle
+    if (featureFlagDeleteUnexpectedExtensionsEnabled) {
+      extensionCleanupService.cleanupUnexpectedExtensions(
+          bundle, validationResult.operationOutcome());
+    }
 
     // 2. Hospital Location Validation extern
     hospitalLocationDataValidatorService.validateLocationData(ikNumber, bundle);
