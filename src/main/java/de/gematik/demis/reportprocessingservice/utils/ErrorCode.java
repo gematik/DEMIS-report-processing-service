@@ -46,7 +46,7 @@ public enum ErrorCode {
   ERROR_IN_PDF_CALL_5XX("004a"),
   ERROR_IN_HLS_CALL("005"),
   ERROR_IN_HLS_CALL_5XX("005a"),
-  PROFILE_NOT_SUPPORTED("006", HttpStatus.UNPROCESSABLE_ENTITY);
+  PROFILE_NOT_SUPPORTED("006", HttpStatus.UNPROCESSABLE_CONTENT);
 
   private final String id;
   @Getter private final HttpStatus httpStatus;

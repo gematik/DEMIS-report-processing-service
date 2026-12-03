@@ -30,9 +30,11 @@ package de.gematik.demis.reportprocessingservice.exceptions;
 import static de.gematik.demis.reportprocessingservice.internal.OperationOutcomeUtils.exceptionOperationOutcome;
 import static org.springframework.http.HttpHeaders.ACCEPT;
 import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
-import static org.springframework.http.HttpStatus.*;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
-import static org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY;
+import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.METHOD_NOT_ALLOWED;
+import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
+import static org.springframework.http.HttpStatus.UNSUPPORTED_MEDIA_TYPE;
 
 import ca.uhn.fhir.parser.DataFormatException;
 import de.gematik.demis.fhirparserlibrary.FhirParser;
@@ -78,7 +80,7 @@ public class ExceptionController {
       Exception exception, HttpServletRequest request) {
 
     return createResponseEntity(
-        exception, UNPROCESSABLE_ENTITY, request, exception.getLocalizedMessage());
+        exception, UNPROCESSABLE_CONTENT, request, exception.getLocalizedMessage());
   }
 
   @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -121,7 +123,7 @@ public class ExceptionController {
       HospitalLocationValidationException exception, HttpServletRequest request) {
 
     return createResponseEntity(
-        exception, UNPROCESSABLE_ENTITY, request, exception.getLocalizedMessage());
+        exception, UNPROCESSABLE_CONTENT, request, exception.getLocalizedMessage());
   }
 
   @ExceptionHandler(value = {RpsServiceException.class})
@@ -129,7 +131,7 @@ public class ExceptionController {
       RpsServiceException exception, HttpServletRequest request) {
 
     return createResponseEntity(
-        exception, UNPROCESSABLE_ENTITY, request, exception.getLocalizedMessage());
+        exception, UNPROCESSABLE_CONTENT, request, exception.getLocalizedMessage());
   }
 
   public ResponseEntity<String> createResponseEntity(

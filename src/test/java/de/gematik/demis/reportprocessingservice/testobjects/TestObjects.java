@@ -30,6 +30,7 @@ package de.gematik.demis.reportprocessingservice.testobjects;
 import static de.gematik.demis.reportprocessingservice.testobjects.TestUtils.getJsonParser;
 
 import ca.uhn.fhir.util.TestUtil;
+import de.gematik.demis.reportprocessingservice.internal.HospitalLocationDTO;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -40,13 +41,20 @@ public class TestObjects {
 
   public static final String PROVENANCE_RESOURCE = "/entries/provenanceResource.json";
 
-  public static String standardContent() throws IOException {
-    return new String(
-        TestObjects.class
-            .getClassLoader()
-            .getResourceAsStream("example-reports/BedOccupancyExample.json")
-            .readAllBytes(),
-        StandardCharsets.UTF_8);
+  public static HospitalLocationDTO standardHospitalLocation() {
+    return HospitalLocationDTO.builder()
+        .locationId("987654")
+        .label("Testkrankenhaus - gematik GmbH")
+        .houseNumber("136")
+        .line("Friedrichstr.")
+        .postalCode("10117")
+        .city("Berlin")
+        .ik("987654321")
+        .build();
+  }
+
+  public static String standardContent() {
+    return readResourceAsString("/example-reports/BedOccupancyExample.json");
   }
 
   public static String standardReturnContent() throws IOException {

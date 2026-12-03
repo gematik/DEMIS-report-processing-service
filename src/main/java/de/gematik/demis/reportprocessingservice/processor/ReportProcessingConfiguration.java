@@ -43,12 +43,6 @@ import org.springframework.web.context.annotation.RequestScope;
 public class ReportProcessingConfiguration {
 
   @Bean
-  public FhirContext fhirContext() {
-    log.info("creating r4 context");
-    return FhirContext.forR4();
-  }
-
-  @Bean
   ObservedAspect observedAspect(ObservationRegistry observationRegistry) {
     return new ObservedAspect(observationRegistry);
   }

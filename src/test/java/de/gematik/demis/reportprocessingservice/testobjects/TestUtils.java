@@ -29,10 +29,31 @@ package de.gematik.demis.reportprocessingservice.testobjects;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
+import org.hl7.fhir.instance.model.api.IBaseResource;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Resource;
 
 public class TestUtils {
 
   public static IParser getJsonParser() {
     return FhirContext.forR4Cached().newJsonParser();
+  }
+
+  public static String toJson(final IBaseResource resource) {
+    return getJsonParser().encodeResourceToString(resource);
+  }
+
+  public static <T extends Resource> T entryResource(
+      final Bundle bundle, final int index, final Class<T> type) {
+    return type.cast(bundle.getEntry().get(index).getResource());
+  }
+
+  public static int indexOfFirst(final Bundle bundle, final Class<? extends Resource> type) {
+    for (int i = 0; i < bundle.getEntry().size(); i++) {
+      if (type.isInstance(bundle.getEntry().get(i).getResource())) {
+        return i;
+      }
+    }
+    throw new AssertionError("No " + type.getSimpleName() + " in bundle");
   }
 }

@@ -30,8 +30,10 @@ package de.gematik.demis.reportprocessingservice.processor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.http.MediaType.APPLICATION_XML;
@@ -47,11 +49,14 @@ import de.gematik.demis.reportprocessingservice.connectors.validation.Validation
 import de.gematik.demis.reportprocessingservice.internal.HospitalLocationDataValidatorService;
 import de.gematik.demis.reportprocessingservice.internal.ReportEnrichmentService;
 import de.gematik.demis.reportprocessingservice.objects.TestObjects;
+import de.gematik.demis.service.base.fhir.cleanup.ExtensionCleanupService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -60,44 +65,31 @@ import org.springframework.http.ResponseEntity;
 @ExtendWith(MockitoExtension.class)
 class ReportProcessingServiceTest {
 
+  private static final FhirContext FHIR_CONTEXT = FhirContext.forR4Cached();
+
   private static final String IK_NUMBER = "987654321";
   private static final String AZP = "demis-test";
   private static final String TOKEN = "Bearer test";
-  private ReportProcessingService reportProcessingService;
   private Bundle bundle;
   private String content;
 
   @Mock private ValidationServiceConnectionService validationServiceConnectionServiceMock;
-
   @Mock private FhirStorageWriterConnectionService fhirStorageWriterConnectionServiceMock;
-
   @Mock private HospitalLocationDataValidatorService hospitalLocationDataValidatorServiceMock;
-
   @Mock private ReportEnrichmentService reportEnrichmentServiceMock;
-
   @Mock private FhirParser fhirParserService;
-
   @Mock private PdfGenerationConnectionService pdfGenerationConnectionService;
-
   @Mock private ContextEnrichmentService contextEnrichmentService;
+  @Mock private ExtensionCleanupService extensionCleanupService;
 
-  FhirContext fhirContext = FhirContext.forR4Cached();
+  @InjectMocks private ReportProcessingService underTest;
 
   @BeforeEach
   void setUp() {
-    reportProcessingService =
-        new ReportProcessingService(
-            validationServiceConnectionServiceMock,
-            fhirStorageWriterConnectionServiceMock,
-            hospitalLocationDataValidatorServiceMock,
-            reportEnrichmentServiceMock,
-            fhirParserService,
-            pdfGenerationConnectionService,
-            contextEnrichmentService);
-
-    reportProcessingService.init();
+    underTest.setFeatureFlagDeleteUnexpectedExtensionsEnabled(true);
+    underTest.init();
     bundle = TestObjects.bundles().minimalBundle();
-    content = fhirContext.newJsonParser().encodeResourceToString(bundle);
+    content = FHIR_CONTEXT.newJsonParser().encodeResourceToString(bundle);
     lenient()
         .when(fhirParserService.parseBundleOrParameter(content, APPLICATION_JSON.getSubtype()))
         .thenReturn(bundle);
@@ -108,25 +100,21 @@ class ReportProcessingServiceTest {
         .thenReturn(new ValidationResult(true, new OperationOutcome()));
   }
 
+  private ResponseEntity<String> callService() {
+    return underTest.process(
+        content, APPLICATION_JSON, "request-id", APPLICATION_XML, IK_NUMBER, AZP, TOKEN);
+  }
+
   @Test
   void shouldCallParsingServiceForParseAndEncode() throws ParsingException {
-
-    String process =
-        reportProcessingService
-            .process(
-                content, APPLICATION_JSON, "request-id", APPLICATION_XML, IK_NUMBER, AZP, TOKEN)
-            .getBody();
+    String process = callService().getBody();
 
     assertThat(process).isEqualTo("foobar2");
   }
 
   @Test
   void shouldCallValidationServiceConnectionService() {
-    String process =
-        reportProcessingService
-            .process(
-                content, APPLICATION_JSON, "request-id", APPLICATION_XML, IK_NUMBER, AZP, TOKEN)
-            .getBody();
+    String process = callService().getBody();
 
     assertThat(process).isEqualTo("foobar2");
 
@@ -140,36 +128,51 @@ class ReportProcessingServiceTest {
     when(validationServiceConnectionServiceMock.validateBundle(any(), any()))
         .thenReturn(new ValidationResult(false, operationOutcome));
 
-    ResponseEntity<String> process =
-        reportProcessingService.process(
-            content, APPLICATION_JSON, "request-id", APPLICATION_XML, IK_NUMBER, AZP, TOKEN);
+    ResponseEntity<String> process = callService();
 
-    assertThat(process.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(process.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     assertThat(process.getBody()).isEqualTo("foobar2");
   }
 
   @Test
   void shouldCallEnrichmentService() throws ParsingException {
-
-    reportProcessingService.process(
-        content, APPLICATION_JSON, "request-id", APPLICATION_XML, IK_NUMBER, AZP, TOKEN);
+    callService();
 
     verify(reportEnrichmentServiceMock).enrichReportBundle(bundle, "request-id");
   }
 
   @Test
   void shouldCallContextEnrichmentService() throws ParsingException {
-    reportProcessingService.process(
-        content, APPLICATION_JSON, "request-id", APPLICATION_XML, IK_NUMBER, AZP, TOKEN);
+    callService();
 
     verify(contextEnrichmentService).enrichBundleWithContextInformation(bundle, TOKEN);
   }
 
   @Test
-  void shouldAddAllAvailableTokenValues() throws ParsingException {
-    reportProcessingService.process(
-        content, APPLICATION_JSON, "request-id", APPLICATION_XML, IK_NUMBER, AZP, TOKEN);
+  void shouldNotDeleteUnexpectedExtensionsIfFFisFalse() {
+    underTest.setFeatureFlagDeleteUnexpectedExtensionsEnabled(false);
+    callService();
 
-    verify(reportEnrichmentServiceMock).enrichReportBundle(bundle, "request-id");
+    verifyNoInteractions(extensionCleanupService);
+  }
+
+  @Test
+  void shouldCallExtensionCleanupServiceBeforeEnrichmentsAndStore() {
+    final OperationOutcome validationOutcome = new OperationOutcome();
+    when(validationServiceConnectionServiceMock.validateBundle(any(), any()))
+        .thenReturn(new ValidationResult(true, validationOutcome));
+
+    callService();
+
+    final InOrder inOrder =
+        inOrder(
+            extensionCleanupService,
+            reportEnrichmentServiceMock,
+            contextEnrichmentService,
+            fhirStorageWriterConnectionServiceMock);
+    inOrder.verify(extensionCleanupService).cleanupUnexpectedExtensions(bundle, validationOutcome);
+    inOrder.verify(reportEnrichmentServiceMock).enrichReportBundle(bundle, "request-id");
+    inOrder.verify(contextEnrichmentService).enrichBundleWithContextInformation(bundle, TOKEN);
+    inOrder.verify(fhirStorageWriterConnectionServiceMock).sendReportBundleToFhirStorage(bundle);
   }
 }

@@ -34,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_ATOM_XML;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -52,8 +53,8 @@ import de.gematik.demis.reportprocessingservice.connectors.hls.HospitalLocationS
 import de.gematik.demis.reportprocessingservice.connectors.pdf.PdfGenerationConnectionService;
 import de.gematik.demis.reportprocessingservice.connectors.validation.ValidationServiceClient;
 import de.gematik.demis.reportprocessingservice.exceptions.RpsServiceException;
-import de.gematik.demis.reportprocessingservice.internal.HospitalLocationDTO;
 import de.gematik.demis.reportprocessingservice.internal.OperationOutcomeUtils;
+import de.gematik.demis.reportprocessingservice.testobjects.TestObjects;
 import de.gematik.demis.reportprocessingservice.utils.UUID5Generator;
 import feign.Request;
 import feign.Response;
@@ -81,7 +82,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentMatcher;
-import org.mockito.Mockito;
 import org.springdoc.core.configuration.SpringDocConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -112,7 +112,7 @@ class ReportProcessingServiceIntegrationTest {
     return Response.builder()
         .status(status)
         .body(content, StandardCharsets.UTF_8)
-        .request(Mockito.mock(Request.class))
+        .request(mock(Request.class))
         .build();
   }
 
@@ -139,18 +139,7 @@ class ReportProcessingServiceIntegrationTest {
         .thenReturn(Optional.of(binary));
     when(hospitalLocationServiceClient.getHospitalData(anyString()))
         .thenReturn(
-            ResponseEntity.ok()
-                .body(
-                    singletonList(
-                        HospitalLocationDTO.builder()
-                            .locationId("987654")
-                            .label("Testkrankenhaus - gematik GmbH")
-                            .houseNumber("136")
-                            .line("Friedrichstr.")
-                            .postalCode("10117")
-                            .city("Berlin")
-                            .ik("987654321")
-                            .build())));
+            ResponseEntity.ok().body(singletonList(TestObjects.standardHospitalLocation())));
   }
 
   @ParameterizedTest
